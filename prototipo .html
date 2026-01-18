@@ -1,0 +1,810 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>IniWua — Aprende Ngigua (Popoloca)</title>
+  <meta name="description" content="Interfaz educativa para aprender vocabulario Ngigua (Popoloca). Modo aprendizaje, modo juego y asistente interactivo."/>
+  <style>
+    /* =========== TIPOGRAFÍA =========== */
+    @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&family=Inter:wght@300;400;600&display=swap');
+
+    :root{
+      --verde-bosque:#19da76;
+      --verde-claro:#08e75e;
+      --tierra:#d6e413;
+      --cielo:#0d8ee4;
+      --acento:#d8c36f;
+      --panel: rgba(192, 159, 66, 0.92);
+      --glass: rgba(255,255,255,0.10);
+      --texto-oscuro:#06323b;
+      --card-radius:16px;
+    }
+
+    *{box-sizing:border-box;margin:0;padding:0}
+    html,body,#app{height:100%}
+    body{
+      font-family: Inter, 'Poppins', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial;
+      background: linear-gradient(180deg,hsl(201, 58%, 50%),#266833 60%);
+      color:var(--texto-oscuro);
+      -webkit-font-smoothing:antialiased;
+      -moz-osx-font-smoothing:grayscale;
+      min-height:100vh;
+      overflow-x:hidden;
+    }
+
+    /* Canvas fondo */
+    #bg-canvas{position:fixed;inset:0;z-index:0}
+
+    /* Contenedor principal */
+    .wrap{position:relative;z-index:2;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:2rem}
+
+    .card{
+      width:100%;max-width:1100px;background:linear-gradient(180deg,rgba(24, 141, 44, 0.95),rgba(103, 212, 131, 0.9));
+      border-radius:var(--card-radius);box-shadow:0 10px 40px rgba(10,20,30,0.12);overflow:hidden;border:1px solid rgba(47,111,78,0.06);
+      display:grid;grid-template-columns:360px 1fr;gap:0;backdrop-filter: blur(6px);
+    }
+
+    /* Lateral - menú */
+    .sidebar{background:linear-gradient(180deg,var(--verde-bosque), rgba(47,111,78,0.95));padding:24px;color:var(--acento);display:flex;flex-direction:column;gap:16px}
+    .brand{display:flex;align-items:center;gap:12px}
+    .logo{width:56px;height:56px;border-radius:10px;background:linear-gradient(135deg,var(--verde-claro),var(--tierra));display:flex;align-items:center;justify-content:center;font-weight:800;color:white;font-family:Poppins}
+    .brand h1{font-size:20px;line-height:1;color:rgb(94, 73, 153)}
+    .brand p{font-size:12px;opacity:0.95;color:rgba(255,255,255,0.95);margin-top:4px}
+
+    .menu{display:flex;flex-direction:column;gap:10px;margin-top:8px}
+    .btn{background:transparent;border:2px solid rgba(255,255,255,0.12);color:var(--acento);padding:12px 14px;border-radius:12px;cursor:pointer;font-weight:600;display:flex;gap:10px;align-items:center;transition:all .22s}
+    .btn:hover{transform:translateY(-4px);box-shadow:0 10px 20px rgba(0,0,0,0.08)}
+    .btn.primary{background:linear-gradient(90deg,var(--verde-claro),var(--cielo));color:#083;border:none}
+
+    .foot{margin-top:auto;font-size:12px;color:rgba(255,255,255,0.9)}
+
+    /* Contenido principal */
+    .content{padding:24px;min-height:480px;background:linear-gradient(180deg,rgba(255,255,255,0.86),transparent)}
+    .intro{display:flex;gap:18px;align-items:flex-start}
+    .intro .text h2{font-family:Poppins;font-size:22px;margin-bottom:6px}
+    .intro .text p{font-size:14px;color:#234}
+
+    .panel{margin-top:14px;padding:16px;border-radius:12px;background:var(--panel);box-shadow:0 6px 18px rgba(17,24,39,0.06)}
+    .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:12px}
+    .letter{padding:12px;border-radius:10px;background:linear-gradient(180deg,var(--acento),white);text-align:center;font-weight:700}
+
+    /* Helpers */
+    .hidden{display:none}
+    .row{display:flex;gap:12px;align-items:center}
+    .center{display:flex;align-items:center;justify-content:center}
+
+    /* Tarjetas de aprendizaje y juego */
+    .tarjeta{background:var(--glass);border-radius:12px;padding:14px;margin-top:12px;color:white}
+    .tarjeta h3{font-family:Poppins;margin-bottom:8px}
+
+    .palabra-btn{background:rgba(255,255,255,0.1);border:none;padding:10px 12px;border-radius:10px;color:white;cursor:pointer}
+    .palabra-btn:hover{transform:translateY(-4px)}
+
+    /* HUD juego */
+    .hud{display:flex;gap:12px;margin-top:10px}
+    .chip{padding:8px 12px;border-radius:999px;background:rgba(255,255,255,0.1);color:white;font-weight:600}
+
+    /* Modal asistente */
+    .modal{position:fixed;inset:0;display:none;align-items:center;justify-content:center;z-index:40}
+    .modal.show{display:flex}
+    .modal .box{width:94%;max-width:760px;background:white;border-radius:14px;box-shadow:0 30px 80px rgba(15,23,42,0.25);overflow:hidden}
+    .modal .header{display:flex;align-items:center;gap:12px;padding:14px 18px;background:linear-gradient(90deg,var(--verde-claro),var(--cielo));color:#043}
+    .modal .messages{height:340px;overflow:auto;padding:18px;display:flex;flex-direction:column;gap:12px;background:linear-gradient(180deg,rgba(255,255,255,0.98),rgba(250,250,250,0.98))}
+    .msg{max-width:78%;padding:10px 12px;border-radius:10px}
+    .msg.bot{background:var(--panel);align-self:flex-start}
+    .msg.user{background:linear-gradient(90deg,var(--verde-claro),var(--cielo));align-self:flex-end;color:#043}
+    .modal .composer{display:flex;padding:12px;border-top:1px solid rgba(0,0,0,0.04);gap:8px}
+    .modal input{flex:1;padding:10px;border-radius:10px;border:1px solid rgba(0,0,0,0.08)}
+    .modal button{padding:8px 12px;border-radius:10px;border:none;background:var(--verde-bosque);color:white;cursor:pointer}
+
+    /* Botones principales */
+    .main-button{padding:10px 14px;border-radius:12px;border:none;background:linear-gradient(90deg,var(--verde-claro),var(--cielo));color:#013;cursor:pointer;font-weight:700}
+
+    /* Responsivo */
+    @media (max-width:900px){
+      .card{grid-template-columns:1fr}
+      .sidebar{flex-direction:row;gap:12px;align-items:center;padding:12px}
+      .menu{flex-direction:row;gap:8px;margin-top:0;overflow:auto}
+      .content{padding:16px}
+    }
+
+    /* micro animations */
+    .float{animation:floaty 6s ease-in-out infinite}
+    @keyframes floaty{0%{transform:translateY(0)}50%{transform:translateY(-8px)}100%{transform:translateY(0)}}
+
+    /* feedback styles (in content area) */
+    .feedback { margin-top:8px; font-weight:600; }
+    .correcto { color: #0b6623; font-weight:700; }
+    .incorrecto { color: #b00020; font-weight:700; }
+    .casi { color: #b06a00; font-weight:700; }
+  </style>
+</head>
+<body>
+  <canvas id="bg-canvas" aria-hidden="true"></canvas>
+
+  <div id="app" class="wrap">
+    <div class="card" role="application" aria-label="IniWua — Aprendizaje de Ngigua">
+      <!-- SIDEBAR -->
+      <aside class="sidebar" aria-hidden="false">
+        <div class="brand">
+          <div class="logo">IN</div>
+          <div>
+            <h1>IniWua</h1>
+            <p>Ngigua (Popoloca) — acercamiento educativo</p>
+          </div>
+        </div>
+
+        <div class="menu" role="navigation" aria-label="Menú principal">
+          <button class="btn primary" id="open-assistant" title="Abrir asistente">Aprender con asistente</button>
+          <button class="btn" id="show-aprender" title="Ir al modo aprendizaje">Modo Aprendizaje</button>
+          <button class="btn" id="show-juego" title="Ir al modo juego">Modo Juego</button>
+          <button class="btn" id="open-abecedario">Abecedario</button>
+          <button class="btn" id="open-frases">Frases comunes</button>
+          <button class="btn" id="open-descripcion">Descripción</button>
+        </div>
+
+        <div class="foot">
+          <div style="font-size:13px">Estética inspirada en la naturaleza — práctica de pronunciación con voz</div>
+        </div>
+      </aside>
+
+      <!-- MAIN CONTENT -->
+      <main class="content" id="main-content">
+        <section class="intro">
+          <div class="text">
+            <h2>Bienvenido/a al menú de IniWua</h2>
+            <p>Practica vocabulario básico en Ngigua, escucha pronunciaciones y juega para mejorar. Usa el asistente para ejemplos rápidos.</p>
+          </div>
+        </section>
+
+        <div class="panel" id="main-panel" aria-live="polite">
+          <h3>Elige una opción del menú a la izquierda</h3>
+          <p style="margin-top:8px;color:#234">Consejo: abre el asistente para recibir ejercicios rápidos o selecciona "Modo Aprendizaje" para practicar palabra por palabra.</p>
+
+          <div class="grid" style="margin-top:14px;">
+            <div class="letter">Naturaleza</div>
+            <div class="letter">Cultura</div>
+            <div class="letter">Vocabulario</div>
+            <div class="letter">Pronunciación</div>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- MODAL ASISTENTE -->
+  <div class="modal" id="assistant-modal" aria-hidden="true" role="dialog" aria-label="Asistente IniWua">
+    <div class="box" role="document">
+      <div class="header">
+        <div style="font-weight:800">Asistente IniWua</div>
+        <div style="margin-left:auto;font-size:13px;opacity:0.9">Simulado / educativo</div>
+      </div>
+      <div class="messages" id="messages" role="log" aria-live="polite">
+        <div class="msg bot">¡Hola! Soy tu asistente para practicar Iniwua. Puedes pedir: "saludo", "números", "pronunciación" o "frase".</div>
+      </div>
+      <div class="composer">
+        <input id="composer" placeholder='Ej.: "saludo" o "pronunciación"' aria-label="Mensaje al asistente" />
+        <button id="send">Enviar</button>
+        <button id="close">Cerrar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TEMPLATE: MODO APRENDIZAJE -->
+  <template id="template-aprender">
+    <div id="modoAprenderPanel">
+      <h3>📘 Modo Aprendizaje</h3>
+      <p>Escucha, repite y aprende palabras en Ngigua.</p>
+
+      <div class="tarjeta" id="tarjetaSeleccion">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <div>
+            <div id="palabraActualLabel" style="font-weight:700">Selecciona una palabra</div>
+            <div id="palabraNgigua" style="margin-top:6px;font-size:18px;opacity:0.95"></div>
+          </div>
+          <div class="center" style="gap:8px">
+            <button class="main-button" id="btnEscuchar">🔊 Escuchar</button>
+            <button class="main-button" id="btnPracticar">🎙 Practicar</button>
+          </div>
+        </div>
+        <div id="textoRespuesta" style="margin-top:12px;color:#042">Elige una palabra para comenzar.</div>
+      </div>
+
+      <div class="tarjeta" aria-label="Palabras básicas">
+        <h3>📚 Palabras básicas</h3>
+        <div class="row" style="flex-wrap:wrap;gap:8px">
+          <button class="palabra-btn" data-es="hola">Hola</button>
+          <button class="palabra-btn" data-es="adiós">Adiós</button>
+          <button class="palabra-btn" data-es="gracias">Gracias</button>
+        </div>
+      </div>
+
+      <div class="tarjeta">
+        <h3>🎨 Colores</h3>
+        <div class="row" style="flex-wrap:wrap;gap:8px">
+          <button class="palabra-btn" data-es="amarillo">Amarillo</button>
+          <button class="palabra-btn" data-es="blanco">Blanco</button>
+          <button class="palabra-btn" data-es="negro">Negro</button>
+          <button class="palabra-btn" data-es="rojo">Rojo</button>
+          <button class="palabra-btn" data-es="verde">Verde</button>
+          <button class="palabra-btn" data-es="azul">Azul</button>
+        </div>
+      </div>
+
+      <div class="tarjeta">
+        <h3>👨‍👩‍👧 Familia</h3>
+        <div class="row" style="gap:8px">
+          <button class="palabra-btn" data-es="mamá">Mamá</button>
+          <button class="palabra-btn" data-es="papá">Papá</button>
+        </div>
+      </div>
+
+      <div class="tarjeta">
+        <h3>🌍 Naturaleza</h3>
+        <div class="row" style="gap:8px">
+          <button class="palabra-btn" data-es="agua">Agua</button>
+          <button class="palabra-btn" data-es="fuego">Fuego</button>
+          <button class="palabra-btn" data-es="sol">Sol</button>
+          <button class="palabra-btn" data-es="luna">Luna</button>
+        </div>
+      </div>
+
+      <div class="tarjeta">
+        <h3>🔢 Números</h3>
+        <div class="row" style="gap:8px">
+          <button class="palabra-btn" data-es="uno">Uno</button>
+          <button class="palabra-btn" data-es="dos">Dos</button>
+          <button class="palabra-btn" data-es="tres">Tres</button>
+          <button class="palabra-btn" data-es="cuatro">Cuatro</button>
+          <button class="palabra-btn" data-es="cinco">Cinco</button>
+        </div>
+      </div>
+
+      <div class="tarjeta">
+        <h3>🐾 Animales</h3>
+        <div class="row" style="gap:8px">
+          <button class="palabra-btn" data-es="perro">Perro</button>
+          <button class="palabra-btn" data-es="gato">Gato</button>
+          <button class="palabra-btn" data-es="pájaro">Pájaro</button>
+          <button class="palabra-btn" data-es="vaca">Vaca</button>
+          <button class="palabra-btn" data-es="caballo">Caballo</button>
+        </div>
+      </div>
+
+      <div class="tarjeta">
+        <h3>💬 Frases comunes</h3>
+        <div class="row" style="gap:8px;flex-wrap:wrap">
+          <button class="palabra-btn" data-es="buenos días">Buenos días</button>
+          <button class="palabra-btn" data-es="buenas noches">Buenas noches</button>
+          <button class="palabra-btn" data-es="¿cómo estás?">¿Cómo estás?</button>
+          <button class="palabra-btn" data-es="estoy bien">Estoy bien</button>
+          <button class="palabra-btn" data-es="hasta luego">Hasta luego</button>
+        </div>
+      </div>
+
+      <div style="margin-top:14px">
+        <button class="btn" id="volverMenuAprender">🏠 Volver al menú</button>
+      </div>
+    </div>
+  </template>
+
+  <!-- TEMPLATE: MODO JUEGO -->
+  <template id="template-juego">
+    <div id="modoJuegoPanel">
+      <h3>🎮 Modo Juego</h3>
+      <p>Pronuncia correctamente las palabras en Ngigua para ganar puntos.</p>
+
+      <div class="tarjeta">
+        <div class="hud">
+          <div class="chip">❤ Vidas: <span id="vidas">3</span></div>
+          <div class="chip">⭐ Puntos: <span id="puntos">0</span></div>
+        </div>
+
+        <div id="palabraJuego" style="margin-top:12px;font-weight:700">Pulsa “Comenzar” para iniciar.</div>
+
+        <div style="margin-top:12px" class="row">
+          <button class="main-button" id="btnComenzarJuego">▶ Comenzar</button>
+          <button class="main-button" id="btnPracticarJuego" disabled>🎙 Decir palabra</button>
+        </div>
+
+        <div id="feedback" class="feedback" aria-live="polite" style="margin-top:12px"></div>
+      </div>
+
+      <div style="margin-top:12px">
+        <button class="btn" id="volverMenuJuego">🏠 Volver al menú</button>
+        <button href="chat.html">chat</button>
+         <a href="chat .html" class="btn" id="chat">🌐 Aprender HTML</a>
+      </div>
+    </div>
+  </template>
+<button href ="chat .html">chat</button>
+  <!-- SCRIPTS -->
+  <script>
+  /***********************
+   * Datos: diccionario
+   ***********************/
+  const diccionario = {
+    "hola": "káni",
+    "adiós": "tsaní",
+    "gracias": "tatsí",
+    "amarillo": "tsáni",
+    "blanco": "nají",
+    "negro": "kúni",
+    "rojo": "nixá",
+    "verde": "tsóná",
+    "azul": "táni",
+    "mamá": "nana",
+    "papá": "tata",
+    "agua": "há",
+    "fuego": "tsí",
+    "sol": "tsiú",
+    "luna": "nátsi",
+    "uno": "túni",
+    "dos": "tá",
+    "tres": "túnu",
+    "cuatro": "tóho",
+    "cinco": "tóko",
+    "perro": "nixi",
+    "gato": "kichi",
+    "pájaro": "tsiwi",
+    "vaca": "waká",
+    "caballo": "káyo",
+    "buenos días": "káni tsiú",
+    "buenas noches": "káni nátsi",
+    "¿cómo estás?": "natsí tsó?",
+    "estoy bien": "nátsi kó",
+    "hasta luego": "tsaní tsiú"
+  };
+
+  /***********************
+   * Estado de la UI
+   ***********************/
+  const mainPanel = document.getElementById('main-panel');
+  const assistantModal = document.getElementById('assistant-modal');
+  const messages = document.getElementById('messages');
+  const composer = document.getElementById('composer');
+  const sendBtn = document.getElementById('send');
+  const closeBtn = document.getElementById('close');
+
+  let currentMode = 'menu'; // 'menu' | 'aprender' | 'juego'
+  let palabraSeleccionada = null;
+  let palabraActualJuego = '';
+  let vidas = 3;
+  let puntos = 0;
+
+  /***********************
+   * Speech APIs
+   ***********************/
+  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition || null;
+  let recognition = null;
+  if (SpeechRecognition) {
+    recognition = new SpeechRecognition();
+    recognition.lang = "es-ES";
+    recognition.interimResults = false;
+    recognition.maxAlternatives = 1;
+  } else {
+    console.warn('SpeechRecognition no está disponible en este navegador.');
+  }
+
+  const synth = window.speechSynthesis || null;
+
+  /***********************
+   * Helpers UI
+   ***********************/
+  function clearMainPanel() { mainPanel.innerHTML = ''; }
+  function renderMenuIntro() {
+    clearMainPanel();
+    const html = `
+      <h3>Elige una opción del menú a la izquierda</h3>
+      <p style="margin-top:8px;color:#234">Consejo: abre el asistente para recibir ejercicios rápidos o selecciona "Modo Aprendizaje" para practicar palabra por palabra.</p>
+      <div class="grid" style="margin-top:14px;">
+        <div class="letter">Naturaleza</div>
+        <div class="letter">Cultura</div>
+        <div class="letter">Vocabulario</div>
+        <div class="letter">Pronunciación</div>
+      </div>
+    `;
+    mainPanel.innerHTML = html;
+    currentMode = 'menu';
+  }
+
+  /***********************
+   * Modo Aprendizaje
+   ***********************/
+  const templateAprender = document.getElementById('template-aprender').content;
+  function showAprender(){
+    clearMainPanel();
+    const clone = document.importNode(templateAprender, true);
+    mainPanel.appendChild(clone);
+    currentMode = 'aprender';
+    palabraSeleccionada = null;
+
+    // elementos
+    const botonesPalabra = mainPanel.querySelectorAll('.palabra-btn');
+    const btnEscuchar = mainPanel.querySelector('#btnEscuchar');
+    const btnPracticar = mainPanel.querySelector('#btnPracticar');
+    const palabraActualLabel = mainPanel.querySelector('#palabraActualLabel');
+    const palabraNgigua = mainPanel.querySelector('#palabraNgigua');
+    const textoRespuesta = mainPanel.querySelector('#textoRespuesta');
+    const volver = mainPanel.querySelector('#volverMenuAprender');
+
+    botonesPalabra.forEach(b=>{
+      b.addEventListener('click', ()=>{
+        const esp = b.dataset.es;
+        palabraSeleccionada = esp;
+        palabraActualLabel.textContent = `"${esp}"`;
+        palabraNgigua.textContent = `Ngigua: ${diccionario[esp] || '—'}`;
+        textoRespuesta.textContent = 'Presiona 🔊 para escuchar o 🎙 para practicar.';
+      });
+    });
+
+    // escuchar
+    btnEscuchar.addEventListener('click', ()=>{
+      if (!palabraSeleccionada) return alert('Selecciona una palabra primero.');
+      speak(diccionario[palabraSeleccionada]);
+    });
+
+    // practicar: reproducir y luego activar reconocimiento
+    btnPracticar.addEventListener('click', async ()=>{
+      if (!palabraSeleccionada) return alert('Selecciona una palabra primero.');
+      textoRespuesta.textContent = "Reproduciendo la pronunciación...";
+      // cancelar voces pendientes
+      if (synth) synth.cancel();
+      speak(diccionario[palabraSeleccionada], ()=> {
+        // al terminar, activar reconocimiento si está disponible
+        if (!recognition) {
+          textoRespuesta.textContent = 'Reconocimiento de voz no soportado en este navegador.';
+          return;
+        }
+        textoRespuesta.textContent = '🎧 Ahora repite la palabra...';
+        // temporizador corto antes de iniciar
+        setTimeout(()=> {
+          try {
+            recognition.start();
+          } catch (e) {
+            console.warn(e);
+            textoRespuesta.textContent = 'No se pudo iniciar el micrófono (verifica permisos).';
+          }
+        }, 450);
+      });
+    });
+
+    // volver
+    volver.addEventListener('click', ()=> {
+      renderMenuIntro();
+    });
+  }
+
+  /***********************
+   * Modo Juego
+   ***********************/
+  const templateJuego = document.getElementById('template-juego').content;
+  function showJuego(){
+    clearMainPanel();
+    const clone = document.importNode(templateJuego, true);
+    mainPanel.appendChild(clone);
+    currentMode = 'juego';
+    vidas = 3; puntos = 0;
+    updateHud();
+
+    const btnComenzar = mainPanel.querySelector('#btnComenzarJuego');
+    const btnPracticarJuego = mainPanel.querySelector('#btnPracticarJuego');
+    const volver = mainPanel.querySelector('#volverMenuJuego');
+    const feedback = mainPanel.querySelector('#feedback');
+
+    btnComenzar.addEventListener('click', ()=> {
+      nuevaRondaJuego();
+    });
+
+    btnPracticarJuego.addEventListener('click', ()=> {
+      if (!palabraActualJuego) return;
+      if (!recognition) {
+        feedback.textContent = 'Reconocimiento de voz no soportado.';
+        return;
+      }
+      feedback.textContent = '🎧 Escuchando...';
+      try { recognition.start(); } catch(e){ console.warn(e); }
+    });
+
+    volver.addEventListener('click', ()=> renderMenuIntro());
+  }
+
+  function updateHud(){
+    const vidasNode = document.querySelector('#vidas');
+    const puntosNode = document.querySelector('#puntos');
+    if (vidasNode) vidasNode.textContent = vidas;
+    if (puntosNode) puntosNode.textContent = puntos;
+  }
+
+  function nuevaRondaJuego(){
+    const palabras = Object.keys(diccionario);
+    palabraActualJuego = palabras[Math.floor(Math.random()*palabras.length)];
+    const palabraJuegoNode = document.querySelector('#palabraJuego');
+    const btnPracticarJuego = document.querySelector('#btnPracticarJuego');
+    if (palabraJuegoNode) palabraJuegoNode.textContent = `Di en ngigua: "${diccionario[palabraActualJuego]}" (${palabraActualJuego})`;
+    if (btnPracticarJuego) btnPracticarJuego.disabled = false;
+    const feedback = document.querySelector('#feedback');
+    if (feedback) feedback.textContent = '';
+  }
+
+  /***********************
+   * Asistente (modal)
+   ***********************/
+  document.getElementById('open-assistant').addEventListener('click', showAssistant);
+  document.getElementById('open-abecedario').addEventListener('click', ()=>{
+    clearMainPanel();
+    const html = `<h3>Abecedario (ejemplo)</h3><p>Estas son letras frecuentes en IniWua (varía por dialecto).</p>`;
+    mainPanel.innerHTML = html;
+    const grid = document.createElement('div'); grid.className = 'grid'; 
+    const abecedario = ['a','e','i','o','u','m','n','t','k','p','s','r','y','w','h'];
+    abecedario.forEach(l=>{
+      const d = document.createElement('div'); d.className = 'letter'; d.textContent = l; grid.appendChild(d);
+    });
+    mainPanel.appendChild(grid);
+  });
+
+  document.getElementById('open-frases').addEventListener('click', ()=>{
+    clearMainPanel();
+    const frases = [
+      {in:'Kuxi', es:'Hola'},
+      {in:'Naa', es:'Gracias'},
+      {in:'Nuku ni?', es:'¿Cómo estás?'},
+      {in:'Naa ixi', es:'Muy bien'}
+    ];
+    const container = document.createElement('div');
+    container.innerHTML = `<h3>Frases comunes</h3><p>Frases básicas con traducción al español:</p>`;
+    frases.forEach(f=>{
+      const it = document.createElement('div'); it.className='panel'; it.style.marginTop='10px';
+      it.innerHTML = `<strong>${f.in}</strong><div style="margin-top:6px">${f.es}</div>`;
+      container.appendChild(it);
+    });
+    mainPanel.innerHTML = ''; mainPanel.appendChild(container);
+  });
+
+  document.getElementById('open-descripcion').addEventListener('click', ()=>{
+    clearMainPanel();
+    mainPanel.innerHTML = `<h3>Descripción breve</h3><p>IniWua (Popoloca/Ngigua) es una lengua con variación dialectal hablada en comunidades del centro-sur de México. Esta página ofrece recursos elementales de acercamiento —es un ejemplo educativo.</p>`;
+  });
+
+  // botones para abrir modos principales
+  document.getElementById('show-aprender').addEventListener('click', showAprender);
+  document.getElementById('show-juego').addEventListener('click', showJuego);
+
+  // asistente modal handlers
+  function showAssistant(){ assistantModal.classList.add('show'); assistantModal.setAttribute('aria-hidden','false'); composer.focus(); }
+  function hideAssistant(){ assistantModal.classList.remove('show'); assistantModal.setAttribute('aria-hidden','true'); }
+  closeBtn.addEventListener('click', hideAssistant);
+  document.addEventListener('keydown', (e)=>{ if (e.key === 'Escape') hideAssistant(); });
+
+  function appendUserMsg(t){ const d = document.createElement('div'); d.className='msg user'; d.textContent = t; messages.appendChild(d); messages.scrollTop = messages.scrollHeight; }
+  function appendBotMsg(t){ const d = document.createElement('div'); d.className='msg bot'; d.textContent = t; messages.appendChild(d); messages.scrollTop = messages.scrollHeight; }
+
+  function botResponse(q){
+    if (q.includes('saludo')) return 'Saludo: "Kuxi" -> Hola.';
+    if (q.includes('gracias')) return 'Gracias: "Naa".';
+    if (q.includes('númer')||q.includes('numero')) return 'Números (ej.): 1 = "hik", 2 = "nis". (Varía por dialecto)';
+    if (q.includes('pronunci')) return 'Consejo: vocales a/e/i/o/u como en español; la /h/ suele ser aspirada.';
+    if (q.includes('frase')) return 'Ej.: "Nuku ni?" -> ¿Cómo estás?';
+    if (q.includes('hola')) return 'Kuxi (hola).';
+    return 'Disculpa, prueba "saludo", "pronunciación", "números" o "frase".';
+  }
+
+  sendBtn.addEventListener('click', ()=>{
+    const text = composer.value.trim();
+    if (!text) return;
+    appendUserMsg(text);
+    composer.value = '';
+    setTimeout(()=> appendBotMsg(botResponse(text.toLowerCase())), 350);
+  });
+  composer.addEventListener('keydown', (e)=>{ if (e.key === 'Enter'){ e.preventDefault(); sendBtn.click(); } });
+
+  /***********************
+   * Speech: speak helper
+   ***********************/
+  function speak(text, onEnd){
+    if (!synth) {
+      console.warn('SpeechSynthesis no disponible.');
+      if (typeof onEnd === 'function') onEnd();
+      return;
+    }
+    const u = new SpeechSynthesisUtterance(text);
+    // prefer a Spanish voice if available
+    const voices = synth.getVoices();
+    if (voices && voices.length) {
+      const prefer = voices.find(v => /es-|es_|spanish|Mex/.test(v.lang + v.name)) || voices[0];
+      u.voice = prefer;
+    }
+    u.lang = "es-MX";
+    u.rate = 0.95;
+    u.pitch = 1;
+    u.onend = ()=> { if (typeof onEnd === 'function') onEnd(); };
+    synth.speak(u);
+  }
+
+  /***********************
+   * Recognition: single handler
+   ***********************/
+  if (recognition) {
+    recognition.addEventListener('error', (ev)=>{
+      console.warn('Error de reconocimiento:', ev.error);
+      const textoRespuesta = document.querySelector('#textoRespuesta');
+      const feedback = document.querySelector('#feedback');
+      if (textoRespuesta) textoRespuesta.textContent = '⚠ Error de reconocimiento: ' + ev.error;
+      if (feedback) feedback.textContent = '⚠ Error de reconocimiento: ' + ev.error;
+    });
+
+    recognition.addEventListener('result', (e)=>{
+      const texto = e.results[0][0].transcript.toLowerCase().trim();
+      // decidir según modo activo
+      if (currentMode === 'aprender') {
+        const esperado = diccionario[palabraSeleccionada] || '';
+        const respNode = document.querySelector('#textoRespuesta');
+        if (!palabraSeleccionada) {
+          if (respNode) respNode.textContent = `Se detectó: "${texto}" — pero no hay palabra seleccionada.`;
+          return;
+        }
+        if (respNode) respNode.innerHTML = `Tú dijiste: "${texto}".`;
+        // comparador flexible: comparamos primeros 60% o raíz simple
+        const check = comparableMatch(texto, esperado);
+        if (check === 'good') {
+          if (respNode) respNode.innerHTML += `<br><span class="correcto">✅ ¡Muy bien! Lo pronunciaste correctamente.</span>`;
+        } else if (check === 'close') {
+          if (respNode) respNode.innerHTML += `<br><span class="casi">😄 Casi lo logras, intenta repetir más despacio.</span>`;
+        } else {
+          if (respNode) respNode.innerHTML += `<br><span class="incorrecto">❌ No se reconoció bien, intenta otra vez.</span>`;
+        }
+      } else if (currentMode === 'juego') {
+        const esperado = diccionario[palabraActualJuego] || '';
+        const feedback = document.querySelector('#feedback');
+        if (feedback) feedback.innerHTML = `Dijiste: "${texto}".`;
+        const check = comparableMatch(texto, esperado);
+        if (check === 'good') {
+          puntos += 10;
+          updateHud();
+          if (feedback) feedback.innerHTML += `<br><span class="correcto">✅ ¡Correcto! +10 puntos</span><div class="emoji">🎉</div>`;
+          // pequeña pausa y nueva ronda
+          setTimeout(()=> {
+            if (currentMode === 'juego') nuevaRondaJuego();
+          }, 1200);
+        } else {
+          vidas -= 1;
+          updateHud();
+          if (feedback) feedback.innerHTML += `<br><span class="incorrecto">❌ Incorrecto. -1 vida</span><div class="emoji">💔</div>`;
+          if (vidas <= 0) {
+            if (feedback) feedback.innerHTML += `<br><strong>💀 Fin del juego. Puntuación final: ${puntos}</strong>`;
+            const btnP = document.querySelector('#btnPracticarJuego'); if (btnP) btnP.disabled = true;
+          } else {
+            setTimeout(()=> { if (currentMode === 'juego') nuevaRondaJuego(); }, 1200);
+          }
+        }
+      } else {
+        // en menú u otro lugar: mostrar transcripción en asistente si está abierto
+        if (assistantModal.classList.contains('show')) {
+          appendUserMsg(texto);
+          setTimeout(()=> appendBotMsg(botResponse(texto.toLowerCase())), 400);
+        }
+      }
+    });
+
+    // detener recogida automáticamente si se queda preparada
+    recognition.addEventListener('end', ()=> {
+      // nota: no reiniciamos por defecto. El usuario debe volver a pulsar.
+    });
+  }
+
+  /***********************
+   * Matching flexible
+   * Devuelve: 'good' | 'close' | 'bad'
+   ***********************/
+  function comparableMatch(recog, esperado) {
+    if (!esperado) return 'bad';
+    // normalizar (quitar tildes simples y símbolos)
+    const norm = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^\w\s]/g,'').toLowerCase();
+    const r = norm(recog);
+    const e = norm(esperado);
+    if (r === e) return 'good';
+    // si contiene la raíz (primera mitad)
+    const root = e.slice(0, Math.max(2, Math.floor(e.length * 0.5)));
+    if (r.includes(root) || e.includes(r)) return 'close';
+    // comparar por distancia de Levenshtein pequeña (implementamos simple)
+    const dist = levenshtein(r, e);
+    if (dist <= Math.max(1, Math.floor(e.length * 0.25))) return 'close';
+    return 'bad';
+  }
+
+  // Levenshtein simple (iterativo)
+  function levenshtein(a,b){
+    const A = a.split(''), B = b.split('');
+    const n = A.length, m = B.length;
+    if (n === 0) return m;
+    if (m === 0) return n;
+    let prev = Array(m+1).fill(0).map((_,i)=>i);
+    for (let i=1;i<=n;i++){
+      let cur = [i];
+      for (let j=1;j<=m;j++){
+        const cost = A[i-1] === B[j-1] ? 0 : 1;
+        cur[j] = Math.min(prev[j]+1, cur[j-1]+1, prev[j-1]+cost);
+      }
+      prev = cur;
+    }
+    return prev[m];
+  }
+
+  /***********************
+   * Botones de menú y helpers
+   ***********************/
+  document.getElementById('show-aprender').addEventListener('click', showAprender);
+  document.getElementById('show-juego').addEventListener('click', showJuego);
+
+  // volver al menú (usado dentro de templates)
+  document.addEventListener('click', (e)=>{
+    if (e.target && e.target.id === 'volverMenuAprender') renderMenuIntro();
+    if (e.target && e.target.id === 'volverMenuJuego') renderMenuIntro();
+  });
+
+  // Inicial: mostrar intro
+  renderMenuIntro();
+
+  /***********************
+   * Canvas fondo animado
+   ***********************/
+  const canvas = document.getElementById('bg-canvas');
+  const ctx = canvas.getContext('2d');
+  let W = canvas.width = innerWidth;
+  let H = canvas.height = innerHeight;
+  window.addEventListener('resize', ()=>{ W = canvas.width = innerWidth; H = canvas.height = innerHeight; });
+
+  // generar hojas flotantes
+  const palette = ['#6dbf8c','#2f6f4e','#8a5a3c','#d9a157'];
+  const leaves = Array.from({length:22}).map(()=>({
+    x: Math.random()*W, y: Math.random()*H,
+    v: 0.4 + Math.random()*1.2,
+    rot: Math.random()*Math.PI*2,
+    a: 0.4 + Math.random()*0.6,
+    color: palette[Math.floor(Math.random()*palette.length)],
+    seed: Math.random()*200
+  }));
+
+  function drawLeaf(l){
+    ctx.save();
+    ctx.translate(l.x,l.y);
+    ctx.rotate(Math.sin((l.x + l.seed)/50) * 0.6 + l.rot);
+    ctx.globalAlpha = l.a;
+    ctx.beginPath();
+    ctx.moveTo(0,0);
+    ctx.quadraticCurveTo(8, -6, 16, 0);
+    ctx.quadraticCurveTo(8, 6, 0, 0);
+    ctx.fillStyle = l.color;
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawBackground(){
+    // sky gradient
+    const g = ctx.createLinearGradient(0,0,0,H);
+    g.addColorStop(0,'#bfe9ff'); g.addColorStop(0.5,'#f6fbf7');
+    ctx.fillStyle = g; ctx.fillRect(0,0,W,H);
+
+    // leaves
+    leaves.forEach(l=>{
+      l.y += l.v;
+      l.x += Math.sin((l.y + l.seed)/30) * 0.6;
+      if (l.y > H + 40) { l.y = -60; l.x = Math.random()*W; }
+      drawLeaf(l);
+    });
+
+    requestAnimationFrame(drawBackground);
+  }
+  drawBackground();
+
+  /***********************
+   * Extra: botones de reproducir palabra desde template Aprender
+   * Nos aseguramos que la escucha y reconocimiento no se mezclen
+   ***********************/
+  // Nota: recognition se inicia desde botones en las plantillas; para evitar conflictos,
+  // siempre dejamos que el usuario vuelva a pulsar para escuchar/decir otra vez.
+
+  </script>
+</body>
+</html>

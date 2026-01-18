@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>IniWua — Jaguar Expresivo</title>
+<style>
+  body { margin:0; font-family:Poppins,sans-serif; background: linear-gradient(180deg,#23dfa063,#36be64); display:flex; justify-content:center; align-items:center; height:100vh; }
+  .game-container { background: rgba(39, 202, 39, 0.664); border-radius:16px; padding:24px; width: 360px; color:#ebe707; box-shadow:0 10px 40px rgba(0,0,0,0.2); text-align:center; position:relative; }
+  h2 { margin-bottom:16px; }
+  .hud { display:flex; justify-content:space-between; margin-bottom:16px; font-weight:600; }
+  .chip { background:rgba(255,255,255,0.1); padding:6px 12px; border-radius:999px; }
+  #palabraJuego { font-weight:700; margin:16px 0; font-size:18px; }
+  .main-button { padding:10px 14px; border:none; border-radius:12px; background:linear-gradient(90deg,#08e75e,#0d8ee4); color:#013; font-weight:700; cursor:pointer; margin:4px; }
+  .main-button:disabled { opacity:0.5; cursor:default; }
+  #feedback { margin-top:12px; font-weight:600; min-height:40px; }
+  .jaguar { width:120px; height:120px; margin:16px auto; position:relative; }
+  svg { width:100%; height:100%; }
+  .mouth { transition: d 0.3s; }
+  .eye-left, .eye-right { transition: all 0.3s; }
+  .x-fail { position:absolute; top:-10px; left:calc(50% - 20px); font-size:40px; color:red; display:none; pointer-events:none; }
+  .celebra .mouth { d:path("M35,70 Q50,90 65,70"); } /* sonrisa */
+  .triste .mouth { d:path("M35,80 Q50,60 65,80"); } /* tristeza */
+  .triste .eye-left, .triste .eye-right { transform: rotate(20deg) scaleY(0.6); }
+  .celebra .eye-left, .celebra .eye-right { transform: rotate(0deg) scaleY(1); }
+  #inputContainer input { width:70%; margin-right:4px; }
+</style>
+</head>
+<body>
+
+<div class="game-container">
+  <h2>🎮 Modo Juego — Jaguar Expresivo</h2>
+  <div class="hud">
+    <div class="chip">❤ Vidas: <span id="vidas">3</span></div>
+    <div class="chip">⭐ Puntos: <span id="puntos">0</span></div>
+  </div>
+  <div id="palabraJuego">Pulsa “Comenzar” para iniciar.</div>
+
+  <div class="jaguar" id="jaguar">
+    <svg viewBox="0 0 100 100">
+      <circle cx="50" cy="50" r="45" fill="#d9a157"/>
+      <circle class="eye-left" cx="35" cy="40" r="5" fill="#000"/>
+      <circle class="eye-right" cx="65" cy="40" r="5" fill="#000"/>
+      <path class="mouth" d="M35,70 Q50,60 65,70" stroke="#000" stroke-width="3" fill="transparent" stroke-linecap="round"/>
+    </svg>
+    <div class="x-fail" id="xFail">✖</div>
+  </div>
+
+  <div>
+    <button class="main-button" id="btnComenzarJuego">▶ Comenzar</button>
+    <button class="main-button" id="btnPracticarJuego" disabled>🎙 Decir palabra</button>
+    <button class="main-button" id="btnEscribirJuego" disabled>✍ Escribir palabra</button>
+    <button class="main-button" id="btnPronunciarJuego" disabled>🔊 Pronunciación</button>
+  </div>
+
+  <div id="inputContainer" style="margin-top:12px; display:none;">
+    <input type="text" id="textoInput" placeholder="Escribe la palabra aquí">
+    <button class="main-button" id="btnEnviarInput">✔ Enviar</button>
+  </div>
+
+  <div id="feedback"></div>
+</div>
+
+<script>
+const diccionario = {
+  "hola":"káni","adiós":"tsaní","gracias":"tatsí","amarillo":"tsáni","blanco":"nají","negro":"kúni",
+  "rojo":"nixá","verde":"tsóná","azul":"táni","mamá":"nana","papá":"tata","agua":"há","fuego":"tsí",
+  "sol":"tsiú","luna":"nátsi","uno":"túni","dos":"tá","tres":"túnu","cuatro":"tóho","cinco":"tóko",
+  "perro":"nixi","gato":"kichi","pájaro":"tsiwi","vaca":"waká","caballo":"káyo","buenos días":"káni tsiú",
+  "buenas noches":"káni nátsi","¿cómo estás?":"natsí tsó?","estoy bien":"nátsi kó","hasta luego":"tsaní tsiú"
+};
+
+let vidas=3, puntos=0, palabraActual='';
+const vidasNode=document.getElementById('vidas');
+const puntosNode=document.getElementById('puntos');
+const palabraNode=document.getElementById('palabraJuego');
+const feedback=document.getElementById('feedback');
+const jaguar=document.getElementById('jaguar');
+const xFail=document.getElementById('xFail');
+const inputContainer=document.getElementById('inputContainer');
+const textoInput=document.getElementById('textoInput');
+
+function updateHud(){ vidasNode.textContent=vidas; puntosNode.textContent=puntos; }
+
+function nuevaRonda(){
+  const palabras=Object.keys(diccionario);
+  palabraActual=palabras[Math.floor(Math.random()*palabras.length)];
+  palabraNode.textContent=`Palabra: "${palabraActual}"`;
+  document.getElementById('btnPracticarJuego').disabled=false;
+  document.getElementById('btnEscribirJuego').disabled=false;
+  document.getElementById('btnPronunciarJuego').disabled=false;
+  feedback.textContent='';
+  setNeutral();
+  inputContainer.style.display='none';
+  textoInput.value='';
+}
+
+// Expresiones del jaguar
+function setNeutral(){
+  jaguar.classList.remove('celebra','triste');
+  xFail.style.display='none';
+}
+function showFeliz(){
+  jaguar.classList.add('celebra');
+  setTimeout(setNeutral,800);
+}
+function showTriste(){
+  jaguar.classList.add('triste');
+  xFail.style.display='block';
+  setTimeout(setNeutral,800);
+}
+
+document.getElementById('btnComenzarJuego').addEventListener('click', nuevaRonda);
+
+// === Voz ===
+const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition||null;
+let recognition=null;
+if(SpeechRecognition){ recognition=new SpeechRecognition(); recognition.lang="es-ES"; recognition.interimResults=false; recognition.maxAlternatives=1; } 
+else alert('Tu navegador no soporta reconocimiento de voz.');
+
+document.getElementById('btnPracticarJuego').addEventListener('click', ()=>{
+  if(!recognition) return;
+  feedback.textContent='🎧 Escuchando...';
+  setNeutral();
+  recognition.start();
+});
+
+if(recognition){
+  recognition.addEventListener('result',(e)=>{
+    const texto=e.results[0][0].transcript.toLowerCase().trim();
+    evaluarRespuesta(texto);
+  });
+  recognition.addEventListener('error',(ev)=>{ feedback.textContent='⚠ Error de reconocimiento: '+ev.error; });
+}
+
+// === Escribir ===
+document.getElementById('btnEscribirJuego').addEventListener('click', ()=>{
+  feedback.textContent='✍ Escribe la palabra en Ngigua:';
+  inputContainer.style.display='block';
+  setNeutral();
+});
+
+document.getElementById('btnEnviarInput').addEventListener('click', ()=>{
+  const texto = textoInput.value.trim().toLowerCase();
+  evaluarRespuesta(texto);
+});
+
+// === Pronunciación ===
+document.getElementById('btnPronunciarJuego').addEventListener('click', ()=>{
+  feedback.innerHTML=`🔊 Pronunciación de "${palabraActual}": <b>${diccionario[palabraActual]}</b>`;
+  setNeutral();
+});
+
+// === Evaluación de respuesta ===
+function evaluarRespuesta(texto){
+  const check=comparableMatch(texto,diccionario[palabraActual]);
+
+  if(check==='good'){
+    puntos+=10;
+    updateHud();
+    feedback.innerHTML='✅ ¡Correcto! +10 puntos';
+    showFeliz();
+    setTimeout(nuevaRonda,1200);
+  } else {
+    vidas-=1;
+    updateHud();
+    feedback.innerHTML='❌ Incorrecto. -1 vida';
+    showTriste();
+    if(vidas<=0){
+      feedback.innerHTML+=`<br>💀 Fin del juego. Puntuación final: ${puntos}`;
+      document.getElementById('btnPracticarJuego').disabled=true;
+      document.getElementById('btnEscribirJuego').disabled=true;
+      document.getElementById('btnPronunciarJuego').disabled=true;
+    } else setTimeout(nuevaRonda,1200);
+  }
+}
+
+// === Funciones auxiliares ===
+function comparableMatch(recog, esperado){
+  if(!esperado) return 'bad';
+  const norm=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^\w\s]/g,'').toLowerCase();
+  const r=norm(recog), e=norm(esperado);
+  if(r===e) return 'good';
+  const root=e.slice(0, Math.max(2,Math.floor(e.length*0.5)));
+  if(r.includes(root)||e.includes(r)) return 'close';
+  const dist=levenshtein(r,e);
+  if(dist<=Math.max(1,Math.floor(e.length*0.25))) return 'close';
+  return 'bad';
+}
+
+function levenshtein(a,b){
+  const A=a.split(''), B=b.split(''); const n=A.length,m=B.length;
+  if(n===0) return m; if(m===0) return n;
+  let prev=Array(m+1).fill(0).map((_,i)=>i);
+  for(let i=1;i<=n;i++){
+    let cur=[i];
+    for(let j=1;j<=m;j++){
+      const cost=A[i-1]===B[j-1]?0:1;
+      cur[j]=Math.min(prev[j]+1,cur[j-1]+1,prev[j-1]+cost);
+    }
+    prev=cur;
+  }
+  return prev[m];
+}
+</script>
+</body>
+</html>

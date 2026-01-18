@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>IniWua — Chat Ngigua</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;600&display=swap');
+
+:root{
+  --fondo-claro:#f5f8f6;
+  --chat-bot:#66b266;
+  --chat-user:#1d3c6a;
+  --texto-oscuro:#06323b;
+  --boton-letra:#1d3c6a;
+  --boton-letra-hover:#3561a0;
+  --card-radius:16px;
+  --sombra:0 4px 10px rgba(0,0,0,0.1);
+}
+
+body{
+  font-family: 'Poppins', sans-serif;
+  margin:0;
+  padding:0;
+  background: var(--fondo-claro);
+  color: var(--texto-oscuro);
+  overflow-x:hidden;
+}
+
+.wrap{
+  max-width:400px;
+  margin:40px auto;
+  display:flex;
+  flex-direction:column;
+  height:80vh;
+  border-radius: var(--card-radius);
+  overflow:hidden;
+  box-shadow: var(--sombra);
+  background:#fff;
+  position: relative;
+  z-index: 1;
+}
+
+.chat-box{
+  flex:1;
+  padding:15px;
+  display:flex;
+  flex-direction:column;
+  gap:8px;
+  overflow-y:auto;
+  background:#f0f8f4;
+  border-radius: var(--card-radius);
+}
+
+.msg{
+  max-width:70%;
+  padding:12px 16px;
+  border-radius:20px;
+  font-size:0.95rem;
+  line-height:1.3;
+  word-wrap: break-word;
+  animation: fadeIn 0.3s;
+}
+
+.bot{
+  background: var(--chat-bot);
+  color:white;
+  align-self:flex-start;
+}
+
+.user{
+  background: var(--chat-user);
+  color:white;
+  align-self:flex-end;
+}
+
+@keyframes fadeIn{
+  from{opacity:0; transform: translateY(10px);}
+  to{opacity:1; transform: translateY(0);}
+}
+
+.composer{
+  display:flex;
+  gap:10px;
+  padding:10px;
+  border-top:1px solid #ddd;
+  background:#fff;
+}
+.composer input{
+  flex:1;
+  padding:10px 14px;
+  border-radius:20px;
+  border:1px solid #ccc;
+}
+.composer button{
+  padding:10px 14px;
+  border:none;
+  border-radius:20px;
+  background: var(--boton-letra);
+  color:white;
+  font-weight:600;
+  cursor:pointer;
+  transition: all 0.2s;
+}
+.composer button:hover{
+  background: var(--boton-letra-hover);
+}
+
+.letters-bar{
+  display:flex;
+  flex-wrap:wrap;
+  gap:5px;
+  padding:10px;
+  border-top:1px solid #ddd;
+  background:#fff;
+  justify-content:center;
+}
+.letter-btn{
+  background: var(--boton-letra);
+  color:white;
+  border:none;
+  border-radius:20px;
+  padding:10px 14px;
+  cursor:pointer;
+  font-weight:600;
+  transition: all 0.2s;
+}
+.letter-btn:hover{
+  background: var(--boton-letra-hover);
+  transform: translateY(-2px);
+}
+</style>
+</head>
+<body>
+
+<!-- Canvas de hojas verdes -->
+<canvas id="bg-canvas" style="position:fixed; top:0; left:0; width:100%; height:100%; z-index:-1;"></canvas>
+
+<div class="wrap">
+  <div class="chat-box" id="chat-box">
+    <div class="msg bot">¡Hola! Soy tu asistente IniWua. Presiona una letra o escribe un mensaje.</div>
+  </div>
+
+  <div class="composer">
+    <input type="text" id="composer" placeholder='Escribe aquí tu mensaje...'>
+    <button id="send">Enviar</button>
+  </div>
+
+  <div class="letters-bar" id="letters-grid"></div>
+</div>
+
+<script>
+// Letras y mapa Ngigua
+const letters = ['A','E','I','O','U','M','N','T','K','P','S','R','Y','W','H'];
+const ngiguaMap = {
+  'A':'á','E':'é','I':'í','O':'ó','U':'ú',
+  'M':'ma','N':'na','T':'ta','K':'ka','P':'pa','S':'sa','R':'ra','Y':'ya','W':'wa','H':'ha'
+};
+
+// Diccionario básico español → Ngigua
+const dictionary = {
+  'hola': 'Kuxi',
+  'saludo': 'Kuxi',
+  'adiós': 'Kua',
+  'despedida': 'Kua',
+  'gracias': 'Tiyu',
+  'cómo estás': 'Nduvi',
+  'bien': 'Nduvi',
+  'mal': 'Tsuvi',
+  'nombre': 'Ña iniwa',
+  'amigo': 'Tixu',
+  'día': 'Nduka',
+  'noche': 'Ñoho',
+  'amor': 'Tuna',
+  'familia': 'Tuna xi',
+  'ngigua': 'Lengua Ngigua: Popoloca de Puebla y Oaxaca'
+};
+
+const grid = document.getElementById('letters-grid');
+const chatBox = document.getElementById('chat-box');
+const composer = document.getElementById('composer');
+const sendBtn = document.getElementById('send');
+
+// 🔊 Función para hablar
+function speak(text) {
+  if ('speechSynthesis' in window) {
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.lang = 'es-MX';
+    utterance.rate = 1;
+    speechSynthesis.speak(utterance);
+  }
+}
+
+// 📩 Agregar mensajes al chat
+function appendMsg(text, type, speakText = false){
+  const div = document.createElement('div');
+  div.className='msg '+type;
+  div.textContent=text;
+  chatBox.appendChild(div);
+  chatBox.scrollTop = chatBox.scrollHeight;
+  if(speakText) speak(text);
+}
+
+// 🤖 Traductor básico
+function translateToNgigua(text){
+  text = text.toLowerCase().trim();
+
+  // Busca coincidencia directa
+  for (let key in dictionary) {
+    if (text.includes(key)) {
+      return `En Ngigua se dice: "${dictionary[key]}"`;
+    }
+  }
+
+  // Si no la encuentra, intenta construirla con letras conocidas
+  const chars = text.toUpperCase().split('');
+  let constructed = chars.map(c => ngiguaMap[c] || '').join('');
+  if(constructed.trim().length > 0){
+    return `Posible forma Ngigua: "${constructed}"`;
+  }
+
+  // Si no hay nada que traducir
+  return 'No conozco esa palabra aún, pero puedo enseñarte letras o saludos.';
+}
+
+// 📘 Generar botones de letras
+letters.forEach(l=>{
+  const btn = document.createElement('button');
+  btn.className='letter-btn';
+  btn.textContent=l;
+  btn.addEventListener('click',()=>{
+    const respuesta = `Ngigua de ${l}: ${ngiguaMap[l] || '-'}`;
+    appendMsg(respuesta, 'bot', true);
+  });
+  grid.appendChild(btn);
+});
+
+// 📤 Enviar mensaje del usuario
+sendBtn.addEventListener('click', ()=>{
+  const text = composer.value.trim();
+  if(!text) return;
+  appendMsg(text,'user');
+  composer.value='';
+  setTimeout(()=>{
+    const respuesta = translateToNgigua(text);
+    appendMsg(respuesta,'bot', true);
+  }, 400);
+});
+
+// 🕹️ Enter para enviar
+composer.addEventListener('keydown', (e)=>{ if(e.key==='Enter') sendBtn.click(); });
+
+/***********************
+ * Canvas hojas verdes
+ ***********************/
+const canvas = document.getElementById('bg-canvas');
+const ctx = canvas.getContext('2d');
+let W = canvas.width = window.innerWidth;
+let H = canvas.height = window.innerHeight;
+window.addEventListener('resize', ()=>{ W = canvas.width = window.innerWidth; H = canvas.height = window.innerHeight; });
+
+const palette = ['#6dbf8c','#2f6f4e','#8ac785','#4a7f4d'];
+const leaves = Array.from({length:30}).map(()=>({
+  x: Math.random()*W,
+  y: Math.random()*H,
+  v: 0.5 + Math.random()*1.5,
+  rot: Math.random()*Math.PI*2,
+  rotSpeed: (Math.random()-0.5)*0.02,
+  a: 0.6 + Math.random()*0.4,
+  color: palette[Math.floor(Math.random()*palette.length)],
+  size: 8 + Math.random()*12,
+  seed: Math.random()*200
+}));
+
+function drawLeaf(l){
+  ctx.save();
+  ctx.translate(l.x,l.y);
+  ctx.rotate(l.rot);
+  ctx.globalAlpha = l.a;
+  ctx.beginPath();
+  ctx.moveTo(0,0);
+  ctx.quadraticCurveTo(l.size/2, -l.size/2, l.size, 0);
+  ctx.quadraticCurveTo(l.size/2, l.size/2, 0,0);
+  ctx.fillStyle = l.color;
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawBackground(){
+  const g = ctx.createLinearGradient(0,0,0,H);
+  g.addColorStop(0,'#bfe9ff');
+  g.addColorStop(1,'#f6fbf7');
+  ctx.fillStyle = g;
+  ctx.fillRect(0,0,W,H);
+
+  leaves.forEach(l=>{
+    l.y += l.v;
+    l.x += Math.sin((l.y + l.seed)/50) * 1;
+    l.rot += l.rotSpeed;
+
+    if(l.y > H + 20){
+      l.y = -20;
+      l.x = Math.random()*W;
+      l.rot = Math.random()*Math.PI*2;
+    }
+
+    drawLeaf(l);
+  });
+
+  requestAnimationFrame(drawBackground);
+}
+
+drawBackground();
+</script>
+
+</body>
+</html>
